@@ -35,7 +35,8 @@ jobs:
       - name: Detect program version
         id: version
         run: |
-          V=$(./bin/ninjadesktop-lite --version 2>/dev/null | awk '{print $3}' | head -n1 || true)
+          # 输出形如 "ninjadesktop-lite 1.0.11 (111)"，取第二列作为版本标签
+          V=$(./bin/ninjadesktop-lite --version 2>/dev/null | awk '{print $2}' | head -n1 || true)
           if [ -z "$V" ]; then V="sha-${GITHUB_SHA::7}"; fi
           echo "value=$V" >> "$GITHUB_OUTPUT"
           echo "bundled ninjadesktop-lite version: $V"
