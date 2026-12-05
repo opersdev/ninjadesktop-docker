@@ -29,6 +29,8 @@ jobs:
           test -s bin/ninja-linux-amd64
           file bin/ninjadesktop-lite bin/ninja-linux-amd64
           sha256sum bin/ninjadesktop-lite bin/ninja-linux-amd64
+          # Windows 提交的文件可能不带可执行位，CI 里补上后再探测版本
+          chmod +x bin/ninjadesktop-lite bin/ninja-linux-amd64
 
       - name: Detect program version
         id: version
