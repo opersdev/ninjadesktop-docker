@@ -1,0 +1,106 @@
+name: Check upstream deb updates
+
+on:
+  schedule:
+    # 每周一 09:00 UTC = 17:00 北京时间
+    - cron: '0 9 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: deb-update-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check for newer lite amd64 deb
+        id: check
+        run: |
+          set -euo pipefail
+          CURRENT=$(cat bin/VERSION | tr -d '[:space:]')
+          echo "current=$CURRENT" >> "$GITHUB_OUTPUT"
+
+          curl -sS "https://api.github.com/repos/kachetong1314/ninja/releases?per_page=20" \
+            -o releases.json
+
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os, re
+          rel = json.load(open('releases.json'))
+          cur = os.environ.get('CURRENT', '').strip()
+          best = None
+          for r in rel:
+              if r.get('draft') or r.get('prerelease'):
+                  continue
+              for a in r.get('assets', []):
+                  m = re.fullmatch(r'ninjadesktop-lite_([0-9]+(?:\.[0-9]+)+)_amd64\.deb', a['name'])
+                  if not m:
+                      continue
+                  v = m.group(1)
+                  def key(s): return tuple(int(x) for x in s.split('.'))
+                  if key(v) > key(cur):
+                      if best is None or key(v) > key(best[0]):
+                          best = (v, a['browser_download_url'], a['size'], r['tag_name'])
+          latest_rel = rel[0]['tag_name'] if rel else 'unknown'
+          print(f"latest_release={latest_rel}")
+          if best:
+              print(f"update=1")
+              print(f"version={best[0]}")
+              print(f"url={best[1]}")
+              print(f"size={best[2]}")
+              print(f"tag={best[3]}")
+          else:
+              print(f"update=0")
+          PY
+
+      - name: Report no update
+        if: steps.check.outputs.update != '1'
+        run: |
+          echo "### 无新 deb 包" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 当前镜像版本：${{ steps.check.outputs.current }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 上游最新 release：${{ steps.check.outputs.latest_release }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 该 release 未提供更新的 ninjadesktop-lite amd64 deb，无需重建镜像。" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Download and extract new deb
+        if: steps.check.outputs.update == '1'
+        run: |
+          set -euo pipefail
+          V="${{ steps.check.outputs.version }}"
+          URL="${{ steps.check.outputs.url }}"
+          echo "downloading $URL"
+          curl -fL --retry 3 "$URL" -o /tmp/new.deb
+          mkdir -p /tmp/debroot /tmp/newbin
+          dpkg-deb -x /tmp/new.deb /tmp/debroot
+          cp /tmp/debroot/opt/NinjaDesktopLite/ninjadesktop-lite /tmp/newbin/
+          cp /tmp/debroot/opt/NinjaDesktopLite/core/ninja-linux-amd64 /tmp/newbin/
+          file /tmp/newbin/*
+          /tmp/newbin/ninjadesktop-lite --version | head -n1
+          mv /tmp/newbin/ninjadesktop-lite bin/ninjadesktop-lite
+          mv /tmp/newbin/ninja-linux-amd64 bin/ninja-linux-amd64
+          printf '%s\n' "$V" > bin/VERSION
+          rm -f releases.json
+
+      - name: Commit and push binaries
+        if: steps.check.outputs.update == '1'
+        run: |
+          set -euo pipefail
+          V="${{ steps.check.outputs.version }}"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add bin/ninjadesktop-lite bin/ninja-linux-amd64 bin/VERSION
+          if git diff --cached --quiet; then
+            echo "no changes to commit"
+            exit 0
+          fi
+          git commit -m "chore: update bundled binaries to $V"
+          git push origin HEAD:main
+          echo "### 已更新二进制到 $V" >> "$GITHUB_STEP_SUMMARY"
+          echo "已推送到 main，将触发镜像自动构建。" >> "$GITHUB_STEP_SUMMARY"
