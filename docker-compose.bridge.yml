@@ -1,0 +1,28 @@
+# 可选方案：bridge 网络 + 端口映射。
+# 入口脚本会把 webui_listen / controller_addr 改写为 0.0.0.0；
+# 因为 ./config 是双向映射，改写会落到宿主机 config/ninjadesktop/appconfig.yaml。
+services:
+  ninjadesktop:
+    image: ${NINJA_IMAGE:-ghcr.io/OWNER/REPO:latest}
+    container_name: ninjadesktop
+    restart: unless-stopped
+    pull_policy: always
+    ports:
+      # 管理端口默认只绑本机；需要远程访问时改成 "9190:9190" 形式
+      - "127.0.0.1:9190:9190"   # WebUI / API
+      - "127.0.0.1:9799:9799"   # controller
+      - "7899:7899"             # HTTP 代理
+      - "7898:7898"             # SOCKS 代理
+      - "9997:9997"             # mixed 代理
+    volumes:
+      - ./config:/app/config
+      - ./local:/app/local
+    environment:
+      TZ: Asia/Shanghai
+      NINJA_REWRITE_LISTEN: "1"
+      NINJA_START_ARGS: "--headless"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

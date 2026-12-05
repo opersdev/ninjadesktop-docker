@@ -1,0 +1,9 @@
+# 二进制必须进镜像；部署配置和运行数据不进镜像
+.git
+.github
+.env
+*.md
+docker-compose*.yml
+bin/README.md
+config/ninjadesktop/appconfig.yaml
+local/

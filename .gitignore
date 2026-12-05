@@ -1,0 +1,6 @@
+# 部署机的真实配置含 webui_token，不入库；仓库只保留脱敏样例
+config/ninjadesktop/appconfig.yaml
+local/*
+!local/.gitkeep
+*.log
+.DS_Store

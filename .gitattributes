@@ -1,0 +1,11 @@
+# 脚本和配置在 Linux 容器/CI 里使用，统一 LF；二进制不做换行转换
+*.sh text eol=lf
+Dockerfile text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+.env text eol=lf
+.dockerignore text eol=lf
+.gitignore text eol=lf
+.gitattributes text eol=lf
+*.md text eol=lf
+bin/* -text

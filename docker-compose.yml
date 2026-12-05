@@ -1,0 +1,28 @@
+# 默认方案：host 网络；二进制已打包进镜像，只需映射 config 与 local
+services:
+  ninjadesktop:
+    image: ${NINJA_IMAGE:-ghcr.io/OWNER/REPO:latest}
+    container_name: ninjadesktop
+    restart: unless-stopped
+    pull_policy: always
+    network_mode: host
+    volumes:
+      # XDG_CONFIG_HOME：配置在 ninjadesktop/appconfig.yaml（目录映射，可原子写）
+      - ./config:/app/config
+      # XDG_DATA_HOME：登录态、设备 ID、geodata、内核数据
+      - ./local:/app/local
+    environment:
+      TZ: Asia/Shanghai
+      NINJA_REWRITE_LISTEN: "0"
+      # start 是前台命令；--headless 避免在容器内尝试打开浏览器
+      NINJA_START_ARGS: "--headless"
+    # 把 tun_mode 改为 true 时取消注释：
+    # cap_add:
+    #   - NET_ADMIN
+    # devices:
+    #   - /dev/net/tun:/dev/net/tun
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
