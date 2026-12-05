@@ -27,6 +27,7 @@ jobs:
         run: |
           set -euo pipefail
           CURRENT=$(cat bin/VERSION | tr -d '[:space:]')
+          export CURRENT
           echo "current=$CURRENT" >> "$GITHUB_OUTPUT"
 
           curl -sS "https://api.github.com/repos/kachetong1314/ninja/releases?per_page=20" \
