@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: deb-update-check
@@ -110,3 +111,13 @@ jobs:
           git push origin HEAD:main
           echo "### 已更新二进制到 $V" >> "$GITHUB_STEP_SUMMARY"
           echo "已推送到 main，将触发镜像自动构建。" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Trigger Docker image build
+        if: steps.check.outputs.update == '1'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # GITHUB_TOKEN 直接 push 不会触发其他 workflow，需显式调用 workflow_dispatch
+          gh workflow run docker-image.yml --ref main
+          echo "### 已触发镜像构建工作流" >> "$GITHUB_STEP_SUMMARY"
