@@ -39,7 +39,8 @@ jobs:
           cur = os.environ.get('CURRENT', '').strip()
           best = None
           for r in rel:
-              if r.get('draft') or r.get('prerelease'):
+              # 接受 prerelease：上游新 deb 可能先以预发布版提供
+              if r.get('draft'):
                   continue
               for a in r.get('assets', []):
                   m = re.fullmatch(r'ninjadesktop-lite_([0-9]+(?:\.[0-9]+)+)_amd64\.deb', a['name'])
@@ -80,8 +81,12 @@ jobs:
           curl -fL --retry 3 "$URL" -o /tmp/new.deb
           mkdir -p /tmp/debroot /tmp/newbin
           dpkg-deb -x /tmp/new.deb /tmp/debroot
-          cp /tmp/debroot/opt/NinjaDesktopLite/ninjadesktop-lite /tmp/newbin/
-          cp /tmp/debroot/opt/NinjaDesktopLite/core/ninja-linux-amd64 /tmp/newbin/
+          MAIN_BIN=$(find /tmp/debroot -type f -name ninjadesktop-lite | head -n1)
+          CORE_BIN=$(find /tmp/debroot -type f -name ninja-linux-amd64 | head -n1)
+          [ -n "$MAIN_BIN" ] || { echo 'ninjadesktop-lite not found in deb'; exit 1; }
+          [ -n "$CORE_BIN" ] || { echo 'ninja-linux-amd64 not found in deb'; exit 1; }
+          cp "$MAIN_BIN" /tmp/newbin/ninjadesktop-lite
+          cp "$CORE_BIN" /tmp/newbin/ninja-linux-amd64
           file /tmp/newbin/*
           /tmp/newbin/ninjadesktop-lite --version | head -n1
           mv /tmp/newbin/ninjadesktop-lite bin/ninjadesktop-lite
